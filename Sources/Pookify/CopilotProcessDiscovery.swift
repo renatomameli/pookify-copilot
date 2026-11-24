@@ -45,7 +45,7 @@ enum CopilotProcessDiscovery {
         let discoveryRoot = ProcessInfo.processInfo.environment["ISLAND_PROCESS_DISCOVERY_ROOT"]
             .map { URL(fileURLWithPath: $0).standardizedFileURL.path }
 
-        return pids.prefix(Int(count)).compactMap { pid in
+        let found: [(snapshot: SessionSnapshot, parent: pid_t)] = pids.prefix(Int(count)).compactMap { pid in
             guard pid > 1 else { return nil }
 
             var name = [CChar](repeating: 0, count: 64)
@@ -83,7 +83,7 @@ enum CopilotProcessDiscovery {
             let project = cwd.isEmpty || cwd == FileManager.default.homeDirectoryForCurrentUser.path
                 ? "Copilot \(pid)"
                 : (cwd as NSString).lastPathComponent
-            return SessionSnapshot(
+            let snapshot = SessionSnapshot(
                 provider: .copilot,
                 sessionId: "process-\(pid)",
                 state: .idle,
@@ -94,7 +94,14 @@ enum CopilotProcessDiscovery {
                 startedAt: 0,
                 ts: now
             )
+            return (snapshot, pid_t(info.pbi_ppid))
         }
+
+        // When Copilot restarts itself (for example with `--yolo --session-id …`), the new CLI runs
+        // as a child of the old one, which just waits in the same terminal. That parent is not a
+        // session of its own.
+        let parents = Set(found.map(\.parent))
+        return found.filter { !parents.contains($0.snapshot.pid) }.map(\.snapshot)
     }
 
     /// A Copilot process whose terminal was closed but which kept running: it was reparented to

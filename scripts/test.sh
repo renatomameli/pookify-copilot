@@ -27,7 +27,12 @@ root="$(mktemp -d "$tmp_base/pookify-copilot.XXXXXX")"
 idle_pid=""
 done_pid=""
 discovery_pid=""
+restart_pid=""
+restart_child=""
 cleanup() {
+  for pid in "$restart_child" "$restart_pid"; do
+    [[ "$pid" =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null || true
+  done
   if [[ "$idle_pid" =~ ^[0-9]+$ ]]; then
     kill "$idle_pid" 2>/dev/null || true
     wait "$idle_pid" 2>/dev/null || true
@@ -183,8 +188,23 @@ jq -e '
 [[ ! -e "$orphan_state" ]] || fail "expired pid-less snapshot was not reaped"
 
 mkdir -p "$root/fake-bin"
-printf '%s\n' '#include <unistd.h>' 'int main(void) { sleep(30); return 0; }' \
-  > "$root/fake-copilot.c"
+# With "restart", the fake re-launches itself as a child and waits, like Copilot restarting with
+# `--yolo --session-id …`.
+cat > "$root/fake-copilot.c" <<'C'
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+int main(int argc, char **argv) {
+  if (argc > 1 && strcmp(argv[1], "restart") == 0) {
+    pid_t child = fork();
+    if (child == 0) { execl(argv[0], argv[0], (char *)0); _exit(1); }
+    waitpid(child, 0, 0);
+    return 0;
+  }
+  sleep(30);
+  return 0;
+}
+C
 cc "$root/fake-copilot.c" -o "$root/fake-bin/copilot"
 "$root/fake-bin/copilot" 30 &
 discovery_pid=$!
@@ -201,6 +221,22 @@ jq -e --arg id "process-$discovery_pid" --argjson pid "$discovery_pid" '
   and .[0].state == "idle"
 ' <<< "$discovered_sessions" >/dev/null \
   || fail "live Copilot process without a hook snapshot was not discovered"
+kill "$discovery_pid" 2>/dev/null || true
+wait "$discovery_pid" 2>/dev/null || true
+
+"$root/fake-bin/copilot" restart &
+restart_pid=$!
+sleep 0.3
+restart_child="$(pgrep -P "$restart_pid" | head -1)"
+[[ "$restart_child" =~ ^[0-9]+$ ]] || fail "restart fixture did not start a child"
+restarted_sessions="$(
+  ISLAND_SUPPORT_DIR="$root/discovery-support" \
+    ISLAND_PROCESS_DISCOVERY_ROOT="$root/fake-bin" \
+    "$APP" --dump-sessions
+)"
+jq -e --argjson pid "$restart_child" 'length == 1 and .[0].pid == $pid' \
+  <<< "$restarted_sessions" >/dev/null \
+  || fail "a restarted Copilot's waiting parent was listed as a separate session"
 
 COPILOT_HOME="$root/copilot" ISLAND_SUPPORT_DIR="$root/support" "$APP" --uninstall >/dev/null
 [[ ! -e "$config" ]] || fail "uninstall did not remove hook file"
