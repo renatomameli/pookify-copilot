@@ -106,9 +106,11 @@ enum SessionAggregator {
                 try? FileManager.default.removeItem(at: url)
                 continue
             }
-            // Its terminal is gone but the process lingers: nothing to show or open. Keep the
-            // file in case the process is adopted again; it is reaped once the process exits.
-            if snap.pid > 0 && CopilotProcessDiscovery.isOrphaned(snap.pid) { continue }
+            // No terminal, nothing to open: a closed terminal's leftover process or a script's
+            // background run. Keep the file; it is reaped once the process exits. Demo and test
+            // sessions use stand-in processes without a terminal, so skip this there.
+            if snap.pid > 0, !CopilotProcessDiscovery.isSyntheticMode,
+               CopilotProcessDiscovery.isHeadless(snap.pid) { continue }
             if snap.pid > 0 && CopilotProcessDiscovery.isSuspended(snap.pid) { continue }
             candidates.append((url, snap))
         }
@@ -177,6 +179,13 @@ enum SessionAggregator {
                 eff = .error
                 label = "Failed – retry"
                 startedAt = 0
+            }
+            // The permission prompt was answered; the approved tool is running now.
+            if eff == .permission, s.label == "Awaiting permission",
+               CopilotPermissionAnswer.answered(sessionID: s.sessionId, copilotPID: s.pid) {
+                let tool = String(s.tool.split(separator: ",").first ?? "")
+                eff = .tool
+                label = tool.isEmpty ? "Working…" : toolLabel(provider: s.provider, tool: tool)
             }
             let name = CopilotSessionNames.name(sessionID: s.sessionId, copilotPID: s.pid,
                                                 excluding: trackedSessionIDs) ?? ""

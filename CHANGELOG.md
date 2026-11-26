@@ -6,6 +6,12 @@ All notable changes to Pookify Copilot are documented here. The format follows
 
 ## [Unreleased]
 
+- After a permission prompt is answered, the session shows the running tool again instead of
+  "Awaiting permission" until that tool finishes (Copilot sends no hook for the answer; its event
+  log records it).
+- Copilot runs without a terminal, such as background `copilot -p` jobs a script starts in its own
+  session, are no longer listed: there is no window to open. This replaces the narrower orphan check.
+- Demo sessions show again (the orphan check had hidden their stand-in processes).
 - When Copilot restarts itself (for example with `--yolo --session-id …`), its waiting parent
   process no longer shows as an extra, unopenable "Copilot <pid>" Idle row.
 - While Copilot waits on a foreground [Crit](https://github.com/tomasz-tomczyk/crit) review, the

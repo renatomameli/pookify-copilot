@@ -73,16 +73,48 @@ enum CopilotSessionNames {
     }
 }
 
+/// The most recent event types in a session's `events.jsonl`, newest first. Only the file's tail
+/// is read, and the result is cached until the file grows: the poll loop asks several times a second.
+enum CopilotEventLog {
+    private static let lock = NSLock()
+    private static var cache: [String: (size: UInt64, types: [String])] = [:]
+    private static let tailBytes: UInt64 = 64 * 1024
+
+    static func recentTypes(sessionID: String, copilotPID: Int32) -> [String] {
+        guard let directory = CopilotSessionNames.directory(sessionID: sessionID, copilotPID: copilotPID)
+        else { return [] }
+        let url = directory.appendingPathComponent("events.jsonl")
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
+        defer { try? handle.close() }
+        guard let size = try? handle.seekToEnd() else { return [] }
+
+        lock.lock()
+        if let hit = cache[url.path], hit.size == size {
+            lock.unlock()
+            return hit.types
+        }
+        lock.unlock()
+
+        try? handle.seek(toOffset: size > tailBytes ? size - tailBytes : 0)
+        let data = (try? handle.readToEnd()) ?? Data()
+        let types = data.split(separator: UInt8(ascii: "\n")).reversed().compactMap { line in
+            (try? JSONSerialization.jsonObject(with: line) as? [String: Any])?["type"] as? String
+        }
+
+        lock.lock()
+        if cache.count > 64 { cache.removeAll() }
+        cache[url.path] = (size, types)
+        lock.unlock()
+        return types
+    }
+}
+
 /// Detects a turn that Copilot abandoned after exhausting its retries.
 ///
 /// Every failed model call fires `errorOccurred` with `recoverable: true` — including the last
 /// one, after which Copilot gives up ("Execution failed … retried 5 times") without an
 /// `agentStop`. Only its event log tells the two apart, via a trailing `session.error`.
 enum CopilotTurnFailure {
-    private static let lock = NSLock()
-    private static var cache: [String: (size: UInt64, failed: Bool)] = [:]
-    private static let tailBytes: UInt64 = 64 * 1024
-
     /// Events that prove the session moved on after an error (a retry, a new turn, a tool).
     private static let progress: Set<String> = [
         "assistant.turn_start", "assistant.message", "model.turn_retry", "model.model_call_started",
@@ -90,34 +122,23 @@ enum CopilotTurnFailure {
     ]
 
     static func failed(sessionID: String, copilotPID: Int32) -> Bool {
-        guard let directory = CopilotSessionNames.directory(sessionID: sessionID, copilotPID: copilotPID)
-        else { return false }
-        let url = directory.appendingPathComponent("events.jsonl")
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
-        defer { try? handle.close() }
-        guard let size = try? handle.seekToEnd() else { return false }
-
-        lock.lock()
-        if let hit = cache[url.path], hit.size == size {
-            lock.unlock()
-            return hit.failed
+        for type in CopilotEventLog.recentTypes(sessionID: sessionID, copilotPID: copilotPID) {
+            if type == "session.error" { return true }
+            if progress.contains(type) { return false }
         }
-        lock.unlock()
+        return false
+    }
+}
 
-        let start = size > tailBytes ? size - tailBytes : 0
-        try? handle.seek(toOffset: start)
-        let data = (try? handle.readToEnd()) ?? Data()
-        var failed = false
-        for line in data.split(separator: UInt8(ascii: "\n")).reversed() {
-            guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-                  let type = object["type"] as? String else { continue }
-            if type == "session.error" { failed = true; break }
-            if progress.contains(type) { break }
+/// Detects a permission prompt the user already answered. Copilot fires a `notification` hook when
+/// it asks, but none when the user approves; the approved tool then runs, often for minutes, before
+/// its `postToolUse` arrives. The event log records the answer as `permission.completed`.
+enum CopilotPermissionAnswer {
+    static func answered(sessionID: String, copilotPID: Int32) -> Bool {
+        for type in CopilotEventLog.recentTypes(sessionID: sessionID, copilotPID: copilotPID) {
+            if type == "permission.completed" { return true }
+            if type == "permission.requested" { return false }
         }
-
-        lock.lock()
-        cache[url.path] = (size, failed)
-        lock.unlock()
-        return failed
+        return false
     }
 }

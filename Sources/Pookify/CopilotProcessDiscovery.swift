@@ -104,13 +104,19 @@ enum CopilotProcessDiscovery {
         return found.filter { !parents.contains($0.snapshot.pid) }.map(\.snapshot)
     }
 
-    /// A Copilot process whose terminal was closed but which kept running: it was reparented to
-    /// launchd and lost its controlling terminal. There is no window to open for it.
-    static func isOrphaned(_ pid: pid_t) -> Bool {
+    /// Demo and test runs point discovery at a fake install root and use stand-in processes.
+    static var isSyntheticMode: Bool {
+        ProcessInfo.processInfo.environment["ISLAND_PROCESS_DISCOVERY_ROOT"] != nil
+    }
+
+    /// A Copilot process without a controlling terminal, so there is no window to open: one whose
+    /// terminal was closed (reparented to launchd), or a background run a script started in its own
+    /// session (`copilot -p` with `start_new_session`). Interactive sessions always have a terminal.
+    static func isHeadless(_ pid: pid_t) -> Bool {
         var info = proc_bsdinfo()
         let size = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.stride))
         guard size == MemoryLayout<proc_bsdinfo>.stride else { return false }
-        return info.pbi_ppid == 1 && info.e_tpgid <= 0
+        return info.e_tpgid <= 0
     }
 
     /// A Copilot process suspended with Ctrl+Z. Its terminal now runs something else (often a newer
