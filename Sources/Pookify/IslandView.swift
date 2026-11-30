@@ -138,12 +138,6 @@ struct IslandPill: View {
                         .padding(.bottom, 2)
                         .opacity(expanded ? 1 : 0)
                 }
-                if model.style == .undersea && expanded && model.isMulti {
-                    Seaweed()
-                        .frame(height: 12)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.horizontal, 14)
-                }
                 if model.style == .blockCraft && model.isMulti {
                     XPBar(ready: model.readyCount, total: model.sessions.count)
                         .frame(width: 150, height: 5)
@@ -187,22 +181,7 @@ struct IslandPill: View {
     /// the hardware) burning into a deep red casino cabinet trimmed in polished gold. Pit wall:
     /// black fading into carbon fibre with a red racing trim.
     @ViewBuilder private func cabinet(_ shape: NotchShape) -> some View {
-        if model.style == .undersea {
-            // Undersea: black fused with the notch, opening into a sunlit lagoon with flower clouds.
-            shape
-                .fill(LinearGradient(
-                    stops: [
-                        .init(color: Theme.pill, location: 0),
-                        .init(color: Theme.seaDeep, location: expanded ? 0.2 : 0.75),
-                        .init(color: Theme.seaShallow, location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom))
-                .overlay(FlowerClouds().clipShape(shape).opacity(expanded ? 1 : 0))
-                .overlay {
-                    if expanded { RisingBubbles().padding(.top, closedH).clipShape(shape) }
-                }
-                .overlay(shape.stroke(Theme.seaSun, lineWidth: expanded ? 2.5 : 1.6))
-        } else if model.style == .blockCraft {
+        if model.style == .blockCraft {
             // Block Craft: black fused with the notch, fading into a stone texture with a grass rim.
             StoneTexture()
                 .overlay(LinearGradient(
@@ -271,22 +250,11 @@ struct IslandPill: View {
         case .slotMachine: return Theme.gold
         case .pitWall:     return Theme.f1Red
         case .blockCraft:  return Theme.xpGreen
-        case .undersea:    return Theme.seaSun
         }
     }
 
     @ViewBuilder private var rightStatus: some View {
-        if model.style == .undersea,
-           model.readyCount > 0, model.state != .permission, model.state != .error {
-            UnderseaBadge(text: "\(model.readyCount)/\(model.sessions.count)", showsPearl: true)
-                .accessibilityLabel(
-                    "\(model.readyCount) sessions ready of \(model.sessions.count) open"
-                )
-                .help("\(model.readyCount) ready / \(model.sessions.count) open")
-        } else if model.style == .undersea,
-                  model.isMulti, model.state != .permission, model.state != .error {
-            UnderseaBadge(text: "\(model.sessions.count)")
-        } else if model.style == .blockCraft,
+        if model.style == .blockCraft,
            model.readyCount > 0, model.state != .permission, model.state != .error {
             BlockBadge(text: "\(model.readyCount)/\(model.sessions.count)", showsCheck: true)
                 .accessibilityLabel(
@@ -385,8 +353,6 @@ struct IslandPill: View {
             pitWallSingleDrop(session)
         } else if model.style == .blockCraft, let session = model.sessions.first {
             blockCraftSingleDrop(session)
-        } else if model.style == .undersea, let session = model.sessions.first {
-            underseaSingleDrop(session)
         } else {
             singleDrop
         }
@@ -431,20 +397,6 @@ struct IslandPill: View {
                           index: 0, spinToken: model.spinCount)
             Text("Click to open terminal")
                 .blockText(size: 9.5, color: Theme.mcGray)
-        }
-        .padding(.horizontal, 6)
-        .padding(.top, 7)
-        .frame(width: closedWidth)
-    }
-
-    /// One session in Undersea style: its plank sign plus the hint to open it.
-    private func underseaSingleDrop(_ session: SessionInfo) -> some View {
-        VStack(spacing: 5) {
-            UnderseaRow(session: session, isSelected: true,
-                        isHovered: model.hoveredSessionID == session.id,
-                        index: 0, spinToken: model.spinCount)
-            Text("Dive in: open terminal")
-                .seaText(size: 9.5, color: Theme.seaFoam)
         }
         .padding(.horizontal, 6)
         .padding(.top, 7)
@@ -500,15 +452,7 @@ struct IslandPill: View {
             VStack(spacing: Theme.sessionRowSpacing) {
                 ForEach(Array(model.sessions.enumerated()), id: \.element.id) { index, session in
                     Group {
-                    if model.style == .undersea {
-                        UnderseaRow(
-                            session: session,
-                            isSelected: session.id == model.displayedId,
-                            isHovered: model.hoveredSessionID == session.id,
-                            index: index,
-                            spinToken: model.spinCount
-                        )
-                    } else if model.style == .blockCraft {
+                    if model.style == .blockCraft {
                         BlockCraftRow(
                             session: session,
                             isSelected: session.id == model.displayedId,
@@ -782,13 +726,12 @@ private struct CurrentWindowMarker: View {
         case .slotMachine: return Theme.gold
         case .pitWall:     return Theme.f1Mint
         case .blockCraft:  return Theme.xpGreen
-        case .undersea:    return Theme.seaSun
         }
     }
 
     private var inset: CGFloat {
         switch style {
-        case .pitWall, .blockCraft, .undersea: return 5
+        case .pitWall, .blockCraft: return 5
         default:                    return 0
         }
     }
@@ -797,7 +740,6 @@ private struct CurrentWindowMarker: View {
         switch style {
         case .blockCraft: return 0
         case .pitWall:    return 5
-        case .undersea:   return 6
         default:          return 8
         }
     }
