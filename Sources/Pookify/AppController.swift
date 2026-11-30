@@ -225,6 +225,10 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func toggleExpanded() { setExpanded(!model.userExpanded) }
 
     private func setExpanded(_ on: Bool) {
+        // Demo/dev pinning (ISLAND_FORCE_EXPAND) must survive clicks elsewhere on the screen.
+        if !on, ProcessInfo.processInfo.environment["ISLAND_FORCE_EXPAND"] == "1", !model.collapsing {
+            return
+        }
         if model.userExpanded != on { model.userExpanded = on }
         windowController.refreshInteractivity()
         if on {

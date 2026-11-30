@@ -8,6 +8,7 @@ enum IslandStyle: String, CaseIterable {
     case slotMachine
     case pitWall
     case blockCraft
+    case undersea
 
     var title: String {
         switch self {
@@ -15,6 +16,7 @@ enum IslandStyle: String, CaseIterable {
         case .slotMachine: return "Slot Machine"
         case .pitWall:     return "F1 Pit Wall"
         case .blockCraft:  return "Block Craft"
+        case .undersea:    return "Undersea"
         }
     }
 

@@ -81,6 +81,20 @@ enum Theme {
     static let mcRed = Color(.sRGB, red: 1.0, green: 0.33, blue: 0.33, opacity: 1)
     static let mcGray = Color(.sRGB, white: 0.67, opacity: 1)
 
+    // Undersea style: lagoon blues, sunny yellow lettering, warm planks, and pastel flower clouds.
+    static let seaDeep = Color(.sRGB, red: 0.02, green: 0.30, blue: 0.55, opacity: 1)
+    static let seaShallow = Color(.sRGB, red: 0.10, green: 0.62, blue: 0.85, opacity: 1)
+    static let seaSun = Color(.sRGB, red: 1.0, green: 0.90, blue: 0.20, opacity: 1)
+    static let seaInk = Color(.sRGB, red: 0.10, green: 0.07, blue: 0.05, opacity: 1)
+    static let seaFoam = Color(.sRGB, red: 0.80, green: 0.96, blue: 1.0, opacity: 1)
+    static let seaWood = Color(.sRGB, red: 0.72, green: 0.48, blue: 0.26, opacity: 1)
+    static let seaWoodDark = Color(.sRGB, red: 0.50, green: 0.31, blue: 0.15, opacity: 1)
+    static let seaKelp = Color(.sRGB, red: 0.45, green: 0.90, blue: 0.40, opacity: 1)
+    static let seaCoral = Color(.sRGB, red: 1.0, green: 0.45, blue: 0.40, opacity: 1)
+    static let seaPetalPink = Color(.sRGB, red: 1.0, green: 0.70, blue: 0.85, opacity: 1)
+    static let seaPetalLilac = Color(.sRGB, red: 0.80, green: 0.70, blue: 1.0, opacity: 1)
+    static let seaPetalMint = Color(.sRGB, red: 0.70, green: 1.0, blue: 0.85, opacity: 1)
+
     /// Deterministic per-pixel noise for the code-drawn block textures.
     static func pixelNoise(_ x: Int, _ y: Int, _ seed: Int) -> Int {
         var h = UInt32(truncatingIfNeeded: x &* 374_761_393 &+ y &* 668_265_263 &+ seed &* 982_451_653)

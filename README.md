@@ -111,6 +111,19 @@ original; this project is not affiliated with Mojang or Microsoft.
   <img src="docs/block-craft.png" alt="Pookify Copilot in Block Craft style: inventory slots with pixel blocks, TNT permission, mining activities, XP timers, and an XP bar" width="400">
 </p>
 
+## Undersea style
+
+**Style → Undersea** is an original cartoon lagoon: sunlit water with retro flower clouds, rising
+bubbles, swaying seaweed, and a sunny yellow rim. Each session is a wooden plank sign with a bobbing
+sea creature: a jellyfish while working (Diving, Building, Cooking, Surfing), a swinging ship bell for
+permission (**Ahoy! Allow?**), an oyster with its pearl when finished, an anchor when
+**Shipwrecked**, and a seashell while snoozing. Timers float in foam bubbles, and the planks bob up
+from below when the island opens.
+
+<p align="center">
+  <img src="docs/undersea.png" alt="Pookify Copilot in Undersea style: wooden plank signs with sea creatures, bubble timers, flower clouds, and seaweed" width="400">
+</p>
+
 ## Update
 
 Pull the latest source and run the installer again:

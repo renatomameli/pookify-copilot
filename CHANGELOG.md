@@ -6,6 +6,10 @@ All notable changes to Pookify Copilot are documented here. The format follows
 
 ## [Unreleased]
 
+- Added an optional **Undersea** style: a cartoon lagoon with flower clouds, rising bubbles,
+  seaweed, wooden plank rows, and bobbing sea creatures per state.
+- `ISLAND_FORCE_EXPAND=1` demos now stay open when you click elsewhere. Those clicks were the
+  cause of the "dev build sometimes renders collapsed" glitch.
 - After a permission prompt is answered, the session shows the running tool again instead of
   "Awaiting permission" until that tool finishes (Copilot sends no hook for the answer; its event
   log records it).
