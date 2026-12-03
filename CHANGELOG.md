@@ -6,6 +6,9 @@ All notable changes to Pookify Copilot are documented here. The format follows
 
 ## [Unreleased]
 
+- A turn that waits on a shell without sending hooks (typically a background one) no longer turns
+  Idle after 15 minutes: a blocking `crit` child shows **Review in Crit**, and any other live shell
+  shows **Waiting on shell**.
 - `ISLAND_FORCE_EXPAND=1` demos now stay open when you click elsewhere. Those clicks were the
   cause of the "dev build sometimes renders collapsed" glitch.
 - After a permission prompt is answered, the session shows the running tool again instead of

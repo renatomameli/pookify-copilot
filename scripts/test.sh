@@ -29,8 +29,9 @@ done_pid=""
 discovery_pid=""
 restart_pid=""
 restart_child=""
+spawn_pids=()
 cleanup() {
-  for pid in "$restart_child" "$restart_pid"; do
+  for pid in "$restart_child" "$restart_pid" ${spawn_pids[@]+"${spawn_pids[@]}"}; do
     [[ "$pid" =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null || true
   done
   if [[ "$idle_pid" =~ ^[0-9]+$ ]]; then
@@ -201,6 +202,12 @@ int main(int argc, char **argv) {
     waitpid(child, 0, 0);
     return 0;
   }
+  if (argc > 2 && strcmp(argv[1], "spawn") == 0) {
+    pid_t child = fork();
+    if (child == 0) { execv(argv[2], &argv[2]); _exit(1); }
+    waitpid(child, 0, 0);
+    return 0;
+  }
   sleep(30);
   return 0;
 }
@@ -237,6 +244,34 @@ restarted_sessions="$(
 jq -e --argjson pid "$restart_child" 'length == 1 and .[0].pid == $pid' \
   <<< "$restarted_sessions" >/dev/null \
   || fail "a restarted Copilot's waiting parent was listed as a separate session"
+
+# A turn that has been quiet past the stale backstop while Copilot waits on a shell (often a
+# background one, which sends no hooks): a blocking crit review is ready, other shells keep working.
+mkdir -p "$root/crit-bin"
+cp "$root/fake-bin/copilot" "$root/crit-bin/crit"
+quiet_turn() {
+  local name="$1"; shift
+  local support="$root/quiet-$name"
+  "$root/fake-bin/copilot" spawn "$@" &
+  local parent=$!
+  spawn_pids+=("$parent")
+  sleep 0.3
+  spawn_pids+=("$(pgrep -P "$parent" | head -1)")
+  mkdir -p "$support/state.d"
+  local old=$(($(date +%s) - 2000))
+  jq -n --arg id "$name" --argjson pid "$parent" --argjson t "$old" \
+    '{schema:2,provider:"copilot",sessionId:$id,state:"thinking",label:"Thinking...",
+      project:"p",cwd:"/tmp",pid:$pid,startedAt:$t,ts:$t,tool:"",detail:"",toolEndsAt:0}' \
+    > "$support/state.d/copilot-$name.json"
+  ISLAND_SUPPORT_DIR="$support" ISLAND_PROCESS_DISCOVERY_ROOT="$root/fake-bin" \
+    ISLAND_COPILOT_STATE_DIR="$root/none" "$APP" --dump-sessions
+}
+jq -e '.[0].state == "completed" and .[0].label == "Review in Crit"' \
+  <<< "$(quiet_turn crit "$root/crit-bin/crit" --session abc)" >/dev/null \
+  || fail "a quiet turn waiting on a crit review was not shown as ready"
+jq -e '.[0].state == "thinking" and .[0].label == "Waiting on shell"' \
+  <<< "$(quiet_turn shell /bin/sleep 30)" >/dev/null \
+  || fail "a quiet turn waiting on a background shell went idle"
 
 COPILOT_HOME="$root/copilot" ISLAND_SUPPORT_DIR="$root/support" "$APP" --uninstall >/dev/null
 [[ ! -e "$config" ]] || fail "uninstall did not remove hook file"

@@ -187,6 +187,21 @@ enum SessionAggregator {
                 eff = .tool
                 label = tool.isEmpty ? "Working…" : toolLabel(provider: s.provider, tool: tool)
             }
+            // Copilot sends no hooks while it waits on a shell (often a background one), so look at
+            // the shells themselves: a blocking `crit` waits on the user's review; any other live
+            // shell keeps a long-quiet turn working instead of letting the stale backstop idle it.
+            let workingSnapshot = s.state == .thinking || s.state == .tool
+            if workingSnapshot, eff == .thinking || eff == .tool || eff == .idle {
+                let shells = ChildProcesses.commands(of: s.pid)
+                if shells.contains(where: CritCommand.isBlockingReview) {
+                    eff = .completed
+                    label = CritCommand.reviewLabel
+                    startedAt = 0
+                } else if eff == .idle, !shells.isEmpty {
+                    eff = .thinking
+                    label = "Waiting on shell"
+                }
+            }
             let name = CopilotSessionNames.name(sessionID: s.sessionId, copilotPID: s.pid,
                                                 excluding: trackedSessionIDs) ?? ""
             return SessionInfo(
